@@ -1,3 +1,10 @@
+# [1.6.0](https://github.com/zamanapp/tashfir/compare/v1.5.0...v1.6.0) (2026-12-04)
+
+
+### Features
+
+* key ring that opens the key tree from synced rows ([4673ae6](https://github.com/zamanapp/tashfir/commit/4673ae61145863c4037801141f8a923eed113cd5))
+
 # [1.5.0](https://github.com/zamanapp/tashfir/compare/v1.4.0...v1.5.0) (2026-11-21)
 
 
