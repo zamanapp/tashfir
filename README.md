@@ -43,6 +43,16 @@ const opened = await openValue(provider, itemKey, header, context)
 
 The context goes into the associated data. A ciphertext opens only in its own blob of its own row.
 
+### Key ring
+
+`KeyRing` opens the keys of the key tree from the account keys that a device holds and the key rows that it synced. The app gives the rows through `KeyRingSource`, for example from its local database. It opens an older account key version through the next version, the secret key of a key pair, and a space key or a container key through a grant, its parent key or its next version. `openWrappedKey` opens an item key with the key that the header of its wrap names.
+
+- The header of each wrap names the key that opens it, and the associated data binds the key that it holds. The key ring trusts no key ID of a row.
+- `null` means "not yet": a row on the way is missing and can still sync. An error means that every row is there and no wrap opens.
+- Opened keys stay in the memory of the object. A missing key is not remembered.
+
+`convertGrant` wraps the key of a grant to the encryption key pair again under the account key (1187 B to 79 B). `createKeyVersion` makes a key, its wrap under the parent and the wrap of the previous version under it. The key ring adds no new byte format.
+
 ## Formats (suite `0x01`)
 
 | Format | Layout | Size |

@@ -118,3 +118,15 @@ export {
 } from './device_keys.ts'
 export { hkdf } from './hkdf.ts'
 export { storageKey } from './storage_key.ts'
+export {
+  KeyRing,
+  convertGrant,
+  createKeyVersion,
+  type AccountKeyVersionRow,
+  type AccountKeyPairRow,
+  type KeyVersionRow,
+  type KeyGrantRow,
+  type KeyRingSource,
+  type ConvertedGrant,
+  type NewKeyVersion,
+} from './keyring.ts'
