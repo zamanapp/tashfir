@@ -1,3 +1,10 @@
+# [1.7.0](https://github.com/zamanapp/tashfir/compare/v1.6.0...v1.7.0) (2026-12-05)
+
+
+### Features
+
+* the key of the local database, kept like the account key ([b56692a](https://github.com/zamanapp/tashfir/commit/b56692a3a363ad4b0bbaad87b121637fb98dbf8a))
+
 # [1.6.0](https://github.com/zamanapp/tashfir/compare/v1.5.0...v1.6.0) (2026-12-04)
 
 
