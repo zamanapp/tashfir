@@ -33,6 +33,7 @@ import {
   recoveryUnlockKey,
 } from '../src/recovery.ts'
 import { currentSuite } from '../src/suites.ts'
+import { databaseKeyAssociatedData, databaseKeyPragma, sealDatabaseKeyWith } from '../src/database_keys.ts'
 import { fixedBytes, patternBytes } from '../tests/fixtures.ts'
 
 const provider = new WebCryptoProvider()
@@ -239,6 +240,28 @@ const vectors = {
       expiresAt: input.expiresAt,
       associatedData: toHex(deviceKeyAssociatedData({ ...input, accountKeyId: accountKey.id })),
       sealed: toHex(entry.sealed),
+    }
+  })(),
+  databaseKey: await (async () => {
+    const wrappingKeyBytes = fixedBytes(32, 0xe0)
+    const nonce = fixedBytes(12, 0xe1)
+    const databaseKey = { id: '0192f7a0-0000-7000-8000-0000000000e2', bytes: fixedBytes(32, 0xe3) }
+    const databaseName = 'locale-z-db.sqlite'
+    const sealed = await sealDatabaseKeyWith(
+      rawDeviceWrappingKey(provider, wrappingKeyBytes),
+      { databaseName, databaseKey },
+      nonce
+    )
+    return {
+      description:
+        'The key of a local database kept on a device ("remember me"): version ‖ nonce ‖ AES-256-GCM under the wrapping key of the device, with the database name and the key ID as associated data. The pragma is the value of PRAGMA key for SQLite3MultipleCiphers.',
+      wrappingKey: toHex(wrappingKeyBytes),
+      nonce: toHex(nonce),
+      databaseName,
+      databaseKey: { id: databaseKey.id, bytes: toHex(databaseKey.bytes) },
+      pragma: databaseKeyPragma(databaseKey),
+      associatedData: toHex(databaseKeyAssociatedData({ databaseName, databaseKeyId: databaseKey.id })),
+      sealed: toHex(sealed),
     }
   })(),
   recoveryKeyForms: {

@@ -16,6 +16,12 @@ import {
 } from '../src/registry.ts'
 import { passwordUnlockKey } from '../src/account_keys.ts'
 import {
+  databaseKeyAssociatedData,
+  databaseKeyPragma,
+  openSealedDatabaseKey,
+  sealDatabaseKeyWith,
+} from '../src/database_keys.ts'
+import {
   deviceKeyAssociatedData,
   openDeviceKeyEntry,
   rawDeviceWrappingKey,
@@ -210,6 +216,24 @@ describe.each(providers)('known-answer vectors of suite 0x01 ($name)', (provider
       sealed: hex(vector.sealed),
     })
     expect(toHex(opened.bytes)).toBe(vector.accountKey.bytes)
+  })
+
+  test('database key: the key of a local database kept on a device', async () => {
+    const vector = vectors.databaseKey
+    const wrappingKey = rawDeviceWrappingKey(provider, hex(vector.wrappingKey))
+    const databaseKey = { id: vector.databaseKey.id, bytes: hex(vector.databaseKey.bytes) }
+    expect(databaseKeyPragma(databaseKey)).toBe(vector.pragma)
+    expect(toHex(databaseKeyAssociatedData({ databaseName: vector.databaseName, databaseKeyId: databaseKey.id }))).toBe(
+      vector.associatedData
+    )
+    const sealed = await sealDatabaseKeyWith(wrappingKey, { databaseName: vector.databaseName, databaseKey }, hex(vector.nonce))
+    expect(toHex(sealed)).toBe(vector.sealed)
+    const opened = await openSealedDatabaseKey(wrappingKey, {
+      databaseName: vector.databaseName,
+      databaseKeyId: databaseKey.id,
+      sealed: hex(vector.sealed),
+    })
+    expect(toHex(opened.bytes)).toBe(vector.databaseKey.bytes)
   })
 
   test('recovery key forms: words, code and QR payload', async () => {

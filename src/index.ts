@@ -130,3 +130,19 @@ export {
   type ConvertedGrant,
   type NewKeyVersion,
 } from './keyring.ts'
+export {
+  DATABASE_KEY_FORMAT_VERSION,
+  generateDatabaseKey,
+  databaseKeyPragma,
+  databaseKeyAssociatedData,
+  openSealedDatabaseKey,
+  keepDatabaseKey,
+  addDatabaseKeyAccount,
+  removeDatabaseKeyAccount,
+  openDatabaseKey,
+  forgetDatabaseKey,
+  type DatabaseKeyAccountWrap,
+  type DatabaseKeyEntry,
+  type DatabaseKeyHolder,
+  type DatabaseKeyResult,
+} from './database_keys.ts'

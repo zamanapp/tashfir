@@ -107,6 +107,19 @@
     "associatedData": "746173686669722d6465766963652d6b65792d7631a4000101500192f7a00000700080000000000000d402500192f7a00000700080000000000000d2031b000001a3185c5000",
     "sealed": "01d1d2d3d4d5d6d7d8d9dadbdc06af11687e12de025760223189d6541eee73c33cd9199ab860cc5711bb162947fd72b8c68201d69038d107c8b4d36921"
   },
+  "databaseKey": {
+    "description": "The key of a local database kept on a device (\"remember me\"): version ‖ nonce ‖ AES-256-GCM under the wrapping key of the device, with the database name and the key ID as associated data. The pragma is the value of PRAGMA key for SQLite3MultipleCiphers.",
+    "wrappingKey": "e0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+    "nonce": "e1e2e3e4e5e6e7e8e9eaebec",
+    "databaseName": "locale-z-db.sqlite",
+    "databaseKey": {
+      "id": "0192f7a0-0000-7000-8000-0000000000e2",
+      "bytes": "e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102"
+    },
+    "pragma": "raw:e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102",
+    "associatedData": "746173686669722d64617461626173652d6b65792d7631a3000101726c6f63616c652d7a2d64622e73716c69746502500192f7a00000700080000000000000e2",
+    "sealed": "01e1e2e3e4e5e6e7e8e9eaebec4c8ec567954f844b0733f62b8a265211790cbb1f80f44e6d7249dcf62d1181393053d10ad040f8a031c693f75651435e"
+  },
   "recoveryKeyForms": {
     "recoveryKey": "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
     "words": [

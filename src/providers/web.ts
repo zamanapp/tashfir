@@ -195,6 +195,7 @@ export class WebCryptoProvider implements CryptoProvider {
 }
 
 export {
+  IndexedDbDatabaseKeyHolder,
   IndexedDbDeviceKeyHolder,
   webCryptoDeviceWrappingKey,
 } from '../device_holders/indexed_db.ts'
