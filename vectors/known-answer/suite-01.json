@@ -187,5 +187,40 @@
         "storageKey": "512edeabca3ece212f3c2dab496706794044bd127df3a69cb7812aee5534d375"
       }
     ]
+  },
+  "serverDedupFiles": {
+    "secret": {
+      "id": "0192f7a0-0000-7000-8000-000000000005",
+      "bytes": "9192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0"
+    },
+    "plaintext": "byte i of a plaintext of length n is i % 251",
+    "cases": [
+      {
+        "length": 0,
+        "key": {
+          "id": "f37f9ff0-7a90-8327-bc40-88b0abc38ace",
+          "bytes": "f29a834055e28b094ecb579aa95285e8144603dd1154528121f70f628bef6de1"
+        },
+        "storageKey": "edbe9523711d6a0b8693a53fe022eb4feadfae2e48a00870a9937c8ef62b7c71",
+        "encrypted": "0101f37f9ff07a908327bc4088b0abc38ace04fdfbf5e5382ae6bc44b3fdef783536175bc05d7c40ff"
+      },
+      {
+        "length": 100,
+        "key": {
+          "id": "3dcc0b2b-d59a-85be-a37f-b9bcc389438c",
+          "bytes": "fbb838daf0659a8279d728c58f49b3463ef828146903f394ed7eb795f3cc4cdd"
+        },
+        "storageKey": "6ed8ab7927b776ae1feb36b81a6f9ab97ec3f5b8607c5308aac580a5cbca30ac",
+        "encrypted": "01013dcc0b2bd59a85bea37fb9bcc389438c1293f082e745a43df9b98c82fe57729f63669f15a22fc65702ff2c320f69fd531e5ee6e19bee2468794d8b315f3dca8a46c7dca24b25eb9fe102dee77bc4e98dca7ffe533d1991fccd9d059d62ba39b35b572cec63c0a1ea08aa3edf89fd0be635df46762be3d5796b41a14f3b8af6763f2b2115374ee55e9ed7c4"
+      },
+      {
+        "length": 65537,
+        "key": {
+          "id": "c7736e62-7485-8ff5-83ea-5a16e2db8280",
+          "bytes": "fcf4aa47d725c2d93917f3cb5dfb95f4c11c1eb88d41b3a51a24159b158ce109"
+        },
+        "storageKey": "69d8fb907203e8841b2060ecdc3468d226dd7c9b0869595a22c6fa85cafb856f"
+      }
+    ]
   }
 }

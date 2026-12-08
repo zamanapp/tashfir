@@ -4,6 +4,7 @@
  * suite or a new kind of vector, never to make a failing test pass: a changed byte in an
  * existing vector means that old ciphertexts no longer open.
  */
+import { encryptFileForServerDedup } from '../src/server_dedup.ts'
 import { writeFileSync } from 'node:fs'
 import { encodeCbor } from '../src/cbor.ts'
 import { toHex } from '../src/bytes.ts'
@@ -69,6 +70,7 @@ const signatureContext = new TextEncoder().encode('zaman-invitation-v1')
 const signatureRandomness = fixedBytes(32, 0xd0)
 
 const fileKey = { id: '0192f7a0-0000-7000-8000-000000000004', bytes: fixedBytes(32, 0x90) }
+const dedupSecret = { id: '0192f7a0-0000-7000-8000-000000000005', bytes: fixedBytes(32, 0x91) }
 const noncePrefix = fixedBytes(7, 0xe0)
 const fileLengths = [
   0,
@@ -284,6 +286,26 @@ const vectors = {
           encryptedLength: encrypted.length,
           storageKey: storageKey(encrypted),
           // Small files are written out; large ones are pinned by their BLAKE3 storage key.
+          encrypted: length <= 100 ? toHex(encrypted) : undefined,
+        }
+      })
+    ),
+  },
+  // Tier 1 only: content-keyed files that the server stores once (encryptFileForServerDedup).
+  serverDedupFiles: {
+    secret: { id: dedupSecret.id, bytes: toHex(dedupSecret.bytes) },
+    plaintext: 'byte i of a plaintext of length n is i % 251',
+    cases: await Promise.all(
+      [0, 100, suite.fileSegmentSize + 1].map(async (length) => {
+        const { key: derivedKey, encrypted } = await encryptFileForServerDedup(
+          provider,
+          dedupSecret,
+          patternBytes(length)
+        )
+        return {
+          length,
+          key: { id: derivedKey.id, bytes: toHex(derivedKey.bytes) },
+          storageKey: storageKey(encrypted),
           encrypted: length <= 100 ? toHex(encrypted) : undefined,
         }
       })

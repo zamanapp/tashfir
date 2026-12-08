@@ -47,7 +47,9 @@ export {
 } from './signature.ts'
 export {
   encryptFile,
+  encryptFileStream,
   decryptFile,
+  decryptFileStream,
   openFileSegment,
   readFileHeader,
   segmentByteRange,
@@ -118,6 +120,7 @@ export {
 } from './device_keys.ts'
 export { hkdf } from './hkdf.ts'
 export { storageKey } from './storage_key.ts'
+export { encryptFileForServerDedup, type ServerDedupSecret } from './server_dedup.ts'
 export {
   KeyRing,
   convertGrant,

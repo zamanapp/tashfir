@@ -70,7 +70,11 @@ export function segmentByteRange(
   return { start, end, last: end === encryptedLength }
 }
 
-/** The encryption with its nonce prefix as an argument. Only the known-answer tests pass it. */
+/**
+ * The encryption with its nonce prefix as an argument. Only the known-answer tests and the
+ * content-keyed encryption of tier 1 (`encryptFileForServerDedup`, whose key is unique to one
+ * content) pass it. A random key with a chosen nonce prefix risks nonce reuse.
+ */
 export async function encryptFileWith(
   provider: CryptoProvider,
   key: SymmetricKey,
@@ -185,4 +189,95 @@ export async function decryptFile(
     if (range.last) break
   }
   return concatBytes(...segments)
+}
+
+/** Joins the chunks of a stream until at least `length` bytes are buffered, or the stream ends. */
+async function fill(
+  iterator: AsyncIterator<Uint8Array>,
+  buffered: Uint8Array,
+  length: number
+): Promise<{ buffered: Uint8Array; done: boolean }> {
+  while (buffered.length < length) {
+    const next = await iterator.next()
+    if (next.done) return { buffered, done: true }
+    buffered = concatBytes(buffered, next.value)
+  }
+  return { buffered, done: false }
+}
+
+/**
+ * Encrypts a file from a stream, one segment at a time, with a new random nonce prefix. The
+ * output is the same format as {@link encryptFile}, so either decrypt opens it. Memory holds about
+ * one segment, whatever the size of the file.
+ */
+export async function* encryptFileStream(
+  provider: CryptoProvider,
+  key: SymmetricKey,
+  plaintext: AsyncIterable<Uint8Array>
+): AsyncGenerator<Uint8Array> {
+  expectLength(key.bytes, SYMMETRIC_KEY_LENGTH, 'A file key')
+  const suite = currentSuite()
+  const noncePrefix = provider.randomBytes(NONCE_PREFIX_LENGTH)
+  const header = concatBytes(
+    Uint8Array.of(ENVELOPE_VERSION, suite.id),
+    uuidToBytes(key.id),
+    noncePrefix
+  )
+  yield header
+  const iterator = plaintext[Symbol.asyncIterator]()
+  let buffered: Uint8Array = new Uint8Array(0)
+  for (let index = 0; ; index++) {
+    if (index >= MAX_SEGMENTS) throw new CryptoError('E_INVALID_INPUT', 'The file is too large')
+    // One byte more than a segment tells whether this segment is the last one.
+    const filled = await fill(iterator, buffered, suite.fileSegmentSize + 1)
+    buffered = filled.buffered
+    const last = buffered.length <= suite.fileSegmentSize
+    const segment = buffered.subarray(0, suite.fileSegmentSize)
+    yield await provider.aes256GcmSeal(
+      key.bytes,
+      segmentNonce(noncePrefix, index, last),
+      segment,
+      header
+    )
+    if (last) return
+    buffered = buffered.subarray(suite.fileSegmentSize)
+  }
+}
+
+/**
+ * Decrypts a file from a stream (for example the body of a storage read), one segment at a time.
+ * It yields each segment as soon as it opens, so memory holds about one segment. A changed, cut or
+ * reordered file fails at the first bad segment, as with {@link decryptFile}; the caller must not
+ * trust the bytes it already received when the stream fails.
+ */
+export async function* decryptFileStream(
+  provider: CryptoProvider,
+  key: SymmetricKey,
+  encrypted: AsyncIterable<Uint8Array>
+): AsyncGenerator<Uint8Array> {
+  const iterator = encrypted[Symbol.asyncIterator]()
+  const withHeader = await fill(iterator, new Uint8Array(0), FILE_HEADER_LENGTH)
+  const header = withHeader.buffered.slice(0, FILE_HEADER_LENGTH)
+  const { suiteId } = readFileHeader(withHeader.buffered)
+  const sealedSegmentSize = suiteForReading(suiteId).fileSegmentSize + TAG_LENGTH
+  let buffered = withHeader.buffered.subarray(FILE_HEADER_LENGTH)
+  for (let index = 0; ; index++) {
+    // One byte more than a sealed segment tells whether this segment is the last one.
+    const filled = await fill(iterator, buffered, sealedSegmentSize + 1)
+    buffered = filled.buffered
+    const last = buffered.length <= sealedSegmentSize
+    if (last && buffered.length < TAG_LENGTH) {
+      throw new CryptoError('E_MALFORMED', 'The encrypted file has no last segment')
+    }
+    yield await openFileSegment(
+      provider,
+      key,
+      header,
+      index,
+      buffered.subarray(0, Math.min(buffered.length, sealedSegmentSize)),
+      last
+    )
+    if (last) return
+    buffered = buffered.subarray(sealedSegmentSize)
+  }
 }

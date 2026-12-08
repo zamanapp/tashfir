@@ -1,3 +1,4 @@
+import { encryptFileForServerDedup } from '../src/server_dedup.ts'
 import { describe, expect, test } from 'vitest'
 import { toHex } from '../src/bytes.ts'
 import { encodeCbor } from '../src/cbor.ts'
@@ -136,6 +137,22 @@ describe.each(providers)('known-answer vectors of suite 0x01 ($name)', (provider
       expect(toHex(signed)).toBe(signature.signature)
     }
   )
+
+  test('server dedup files (tier 1 only): derived key, bytes and storage key', async () => {
+    const { serverDedupFiles } = vectors
+    for (const fileCase of serverDedupFiles.cases) {
+      const plaintext = patternBytes(fileCase.length)
+      const { key: derivedKey, encrypted } = await encryptFileForServerDedup(
+        provider,
+        key(serverDedupFiles.secret),
+        plaintext
+      )
+      expect(derivedKey).toEqual(key(fileCase.key))
+      expect(storageKey(encrypted)).toBe(fileCase.storageKey)
+      if (fileCase.encrypted) expect(toHex(encrypted)).toBe(fileCase.encrypted)
+      expect(await decryptFile(provider, derivedKey, encrypted)).toEqual(plaintext)
+    }
+  })
 
   test('files: STREAM bytes, storage key and decryption', async () => {
     const { files } = vectors
