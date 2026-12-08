@@ -1,3 +1,15 @@
+# [1.8.0](https://github.com/zamanapp/tashfir/compare/v1.7.0...v1.8.0) (2026-12-08)
+
+
+### Bug Fixes
+
+* open a key through any number of rotations ([1d6ca18](https://github.com/zamanapp/tashfir/commit/1d6ca18f9ef42cebb5d0550e80190af2ecb57e8f))
+
+
+### Features
+
+* content-keyed file encryption for tier 1, and file streams ([cd65595](https://github.com/zamanapp/tashfir/commit/cd65595e4d4bb11de8b537b3d387999348c4ef1e))
+
 # [1.7.0](https://github.com/zamanapp/tashfir/compare/v1.6.0...v1.7.0) (2026-12-05)
 
 
