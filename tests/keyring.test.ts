@@ -295,6 +295,25 @@ describe.each(providers)('key ring ($name)', (provider) => {
     expect(await keyRing.openKey(first.id)).toBeNull()
   })
 
+  test('an old version opens through a chain of many rotations', async () => {
+    const accountKey = generateSymmetricKey(provider)
+    const versions = [generateSymmetricKey(provider)]
+    const rows = new Rows()
+    rows.keyVersions.push(spaceKeyRow(versions[0]!, 1))
+    // More rotations than any fixed limit on the length of a chain would allow.
+    for (let version = 2; version <= 200; version += 1) {
+      const key = generateSymmetricKey(provider)
+      rows.keyVersions.push(spaceKeyRow(key, version, await wrapKey(provider, key, versions.at(-1)!)))
+      versions.push(key)
+    }
+    const newest = versions.at(-1)!
+    rows.keyGrants = [grantRow(newest.id, accountKey.id, await wrapKey(provider, accountKey, newest))]
+
+    const keyRing = new KeyRing(provider, rows, [accountKey])
+    const oldest = await keyRing.openKey(versions[0]!.id)
+    expect(equalBytes(oldest!.bytes, versions[0]!.bytes)).toBe(true)
+  })
+
   test('forget removes every opened key', async () => {
     const { keys, rows, spaceKey } = await accountWithSpaceKey(provider)
     const keyRing = new KeyRing(provider, rows, [keys.accountKey])

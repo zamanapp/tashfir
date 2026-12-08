@@ -95,9 +95,6 @@ function resultOf(attempts: Attempt[], keyId: string): SymmetricKey | null {
   throw new CryptoError('E_DECRYPT_FAILED', `No wrap of key ${keyId} opens`, { cause: firstFailure?.failed })
 }
 
-/** A malicious or damaged set of rows can form a loop or a very long chain. */
-const MAX_DEPTH = 64
-
 /**
  * Opens the keys of the key tree (encryption PRD §4.1) from the account keys that the device
  * holds and the rows that it synced:
@@ -115,6 +112,11 @@ const MAX_DEPTH = 64
  *
  * The opened keys stay in the memory of this object only (encryption PRD §4.7). A missing key is
  * not remembered, so a later call sees the rows that synced in between.
+ *
+ * A chain has no length limit: an old version opens through each newer version, one step for each
+ * rotation, and a key that rotates often makes a long chain. `path` holds the keys that the current
+ * walk is opening. A key that is already on it is a loop of rows that wrap each other: that way
+ * ends as "not yet", because a grant that syncs later can still open the loop from outside.
  */
 export class KeyRing {
   readonly #provider: CryptoProvider
@@ -141,17 +143,17 @@ export class KeyRing {
 
   /** A version of the account key: held, or opened through the newer versions. */
   async openAccountKey(id: string): Promise<SymmetricKey | null> {
-    return this.#openAccountKey(id, 0)
+    return this.#openAccountKey(id, new Set())
   }
 
   /** The secret key of a key pair of the account. */
   async openSecretKey(pairId: string): Promise<Uint8Array | null> {
-    return this.#openSecretKey(pairId, 0)
+    return this.#openSecretKey(pairId, new Set())
   }
 
   /** A space key or a container key. */
   async openKey(keyVersionId: string): Promise<SymmetricKey | null> {
-    return this.#openKey(keyVersionId, 0)
+    return this.#openKey(keyVersionId, new Set())
   }
 
   /**
@@ -160,20 +162,29 @@ export class KeyRing {
    * the key that opens it.
    */
   async openWrappedKey(wrap: Uint8Array, wrappedKeyId: string): Promise<SymmetricKey | null> {
-    const attempt = await this.#unwrap(wrap, wrappedKeyId, 0)
+    const attempt = await this.#unwrap(wrap, wrappedKeyId, new Set())
     return resultOf([attempt], wrappedKeyId)
   }
 
-  async #openAccountKey(id: string, depth: number): Promise<SymmetricKey | null> {
+  async #openAccountKey(id: string, path: Set<string>): Promise<SymmetricKey | null> {
     const held = this.#keys.get(id)
     if (held) return held
-    if (depth > MAX_DEPTH) return null
+    if (path.has(id)) return null
+    path.add(id)
+    try {
+      return await this.#openAccountKeyFromRows(id, path)
+    } finally {
+      path.delete(id)
+    }
+  }
+
+  async #openAccountKeyFromRows(id: string, path: Set<string>): Promise<SymmetricKey | null> {
     const row = await this.#source.accountKeyVersion(id)
     if (!row) return null
     const attempts: Attempt[] = []
     for (const next of await this.#source.nextAccountKeyVersions(row)) {
       if (!next.previousVersionWrap) continue
-      const newer = await this.#openAccountKey(next.id, depth + 1)
+      const newer = await this.#openAccountKey(next.id, path)
       if (!newer) {
         attempts.push({ missing: true })
         continue
@@ -190,12 +201,12 @@ export class KeyRing {
     return key
   }
 
-  async #openSecretKey(pairId: string, depth: number): Promise<Uint8Array | null> {
+  async #openSecretKey(pairId: string, path: Set<string>): Promise<Uint8Array | null> {
     const held = this.#secretKeys.get(pairId)
     if (held) return held
     const pair = await this.#source.accountKeyPair(pairId)
     if (!pair) return null
-    const accountKey = await this.#openAccountKey(wrappingKeyIdOf(pair.wrappedSecretKey), depth + 1)
+    const accountKey = await this.#openAccountKey(wrappingKeyIdOf(pair.wrappedSecretKey), path)
     if (!accountKey) return null
     let secretKey: Uint8Array
     try {
@@ -209,10 +220,19 @@ export class KeyRing {
     return secretKey
   }
 
-  async #openKey(keyVersionId: string, depth: number): Promise<SymmetricKey | null> {
+  async #openKey(keyVersionId: string, path: Set<string>): Promise<SymmetricKey | null> {
     const held = this.#keys.get(keyVersionId)
     if (held) return held
-    if (depth > MAX_DEPTH) return null
+    if (path.has(keyVersionId)) return null
+    path.add(keyVersionId)
+    try {
+      return await this.#openKeyFromRows(keyVersionId, path)
+    } finally {
+      path.delete(keyVersionId)
+    }
+  }
+
+  async #openKeyFromRows(keyVersionId: string, path: Set<string>): Promise<SymmetricKey | null> {
     const row = await this.#source.keyVersion(keyVersionId)
     if (!row) return null
 
@@ -224,18 +244,18 @@ export class KeyRing {
 
     // A grant first: it is one step, where a chain can be long.
     for (const grant of await this.#source.grants(keyVersionId)) {
-      const attempt = await this.#unwrap(grant.wrap, keyVersionId, depth + 1)
+      const attempt = await this.#unwrap(grant.wrap, keyVersionId, path)
       if ('key' in attempt) return settle(attempt.key)
       attempts.push(attempt)
     }
     if (row.parentWrap) {
-      const attempt = await this.#unwrap(row.parentWrap, keyVersionId, depth + 1)
+      const attempt = await this.#unwrap(row.parentWrap, keyVersionId, path)
       if ('key' in attempt) return settle(attempt.key)
       attempts.push(attempt)
     }
     for (const next of await this.#source.nextKeyVersions(row)) {
       if (!next.previousVersionWrap) continue
-      const attempt = await this.#unwrap(next.previousVersionWrap, keyVersionId, depth + 1)
+      const attempt = await this.#unwrap(next.previousVersionWrap, keyVersionId, path)
       if ('key' in attempt) return settle(attempt.key)
       attempts.push(attempt)
     }
@@ -243,7 +263,7 @@ export class KeyRing {
   }
 
   /** Opens one wrap with the key that its header names: a key pair, else a symmetric key. */
-  async #unwrap(wrap: Uint8Array, wrappedKeyId: string, depth: number): Promise<Attempt> {
+  async #unwrap(wrap: Uint8Array, wrappedKeyId: string, path: Set<string>): Promise<Attempt> {
     let wrappingKeyId: string
     try {
       wrappingKeyId = wrappingKeyIdOf(wrap)
@@ -256,14 +276,14 @@ export class KeyRing {
         if (pair.purpose !== 'encryption') {
           return { failed: new CryptoError('E_KEY_MISMATCH', `Key pair ${pair.id} does not encrypt`) }
         }
-        const secretKey = await this.#openSecretKey(pair.id, depth)
+        const secretKey = await this.#openSecretKey(pair.id, path)
         if (!secretKey) return { missing: true }
         return {
           key: await unwrapKeyWithSecretKey(this.#provider, { id: pair.id, secretKey }, wrap, wrappedKeyId),
         }
       }
       const wrappingKey =
-        (await this.#openAccountKey(wrappingKeyId, depth)) ?? (await this.#openKey(wrappingKeyId, depth))
+        (await this.#openAccountKey(wrappingKeyId, path)) ?? (await this.#openKey(wrappingKeyId, path))
       if (!wrappingKey) return { missing: true }
       return { key: await unwrapKey(this.#provider, wrappingKey, wrap, wrappedKeyId) }
     } catch (error) {
