@@ -1,3 +1,10 @@
+# [1.9.0](https://github.com/zamanapp/tashfir/compare/v1.8.0...v1.9.0) (2026-12-21)
+
+
+### Features
+
+* decryptFileStream takes a function that gives the file key from the header ([1651fd5](https://github.com/zamanapp/tashfir/commit/1651fd5f4ff6dc61950d390b6ee57ec3e94a7075))
+
 # [1.8.0](https://github.com/zamanapp/tashfir/compare/v1.7.0...v1.8.0) (2026-12-08)
 
 
