@@ -45,6 +45,33 @@ describe.each(providers)('file streams ($name)', (provider) => {
       { code: 'E_DECRYPT_FAILED' }
     )
   })
+
+  test('a streamed decrypt asks for the key that the header names, once', async () => {
+    const key = generateSymmetricKey(provider)
+    const plaintext = patternBytes(segment + 9)
+    const whole = await encryptFile(provider, key, plaintext)
+    const askedFor: string[] = []
+    const opened = await collect(
+      decryptFileStream(
+        provider,
+        async (fileKeyId) => {
+          askedFor.push(fileKeyId)
+          return key
+        },
+        chunksOf(whole, 10)
+      )
+    )
+    expect(opened).toEqual(plaintext)
+    expect(askedFor).toEqual([key.id])
+  })
+
+  test('a streamed decrypt refuses a key other than the one the header names', async () => {
+    const whole = await encryptFile(provider, generateSymmetricKey(provider), patternBytes(100))
+    const other = generateSymmetricKey(provider)
+    await expect(
+      collect(decryptFileStream(provider, async () => other, chunksOf(whole, 64)))
+    ).rejects.toMatchObject({ code: 'E_KEY_MISMATCH' })
+  })
 })
 
 describe.each(providers)('server dedup, tier 1 only ($name)', (provider) => {

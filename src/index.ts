@@ -50,6 +50,7 @@ export {
   encryptFileStream,
   decryptFile,
   decryptFileStream,
+  type FileKeySource,
   openFileSegment,
   readFileHeader,
   segmentByteRange,

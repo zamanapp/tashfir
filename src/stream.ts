@@ -245,6 +245,13 @@ export async function* encryptFileStream(
 }
 
 /**
+ * The file key of {@link decryptFileStream}: the key, or a function that gives it from the UUID
+ * that the header of the file names. The function lets a reader unwrap the key only once the
+ * stream has given the header, with no second read of storage.
+ */
+export type FileKeySource = SymmetricKey | ((fileKeyId: string) => Promise<SymmetricKey>)
+
+/**
  * Decrypts a file from a stream (for example the body of a storage read), one segment at a time.
  * It yields each segment as soon as it opens, so memory holds about one segment. A changed, cut or
  * reordered file fails at the first bad segment, as with {@link decryptFile}; the caller must not
@@ -252,13 +259,15 @@ export async function* encryptFileStream(
  */
 export async function* decryptFileStream(
   provider: CryptoProvider,
-  key: SymmetricKey,
+  keySource: FileKeySource,
   encrypted: AsyncIterable<Uint8Array>
 ): AsyncGenerator<Uint8Array> {
   const iterator = encrypted[Symbol.asyncIterator]()
   const withHeader = await fill(iterator, new Uint8Array(0), FILE_HEADER_LENGTH)
   const header = withHeader.buffered.slice(0, FILE_HEADER_LENGTH)
-  const { suiteId } = readFileHeader(withHeader.buffered)
+  const { suiteId, keyId } = readFileHeader(withHeader.buffered)
+  // A wrong key fails in openFileSegment, which checks the UUID of the header.
+  const key = typeof keySource === 'function' ? await keySource(keyId) : keySource
   const sealedSegmentSize = suiteForReading(suiteId).fileSegmentSize + TAG_LENGTH
   let buffered = withHeader.buffered.subarray(FILE_HEADER_LENGTH)
   for (let index = 0; ; index++) {
